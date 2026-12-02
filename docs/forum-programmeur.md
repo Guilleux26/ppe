@@ -1,93 +1,121 @@
-# Documentation technique du forum
+# Documentation développeur — Forum
 
-## Périmètre et architecture
+## Vue d'ensemble
 
-Le forum suit la séparation habituelle du projet :
+Le forum sépare l'interface, les points d'entrée HTTP, les règles métier et la persistance :
 
-1. Les pages PHP chargent l'application, vérifient le contexte utilisateur et préparent les données.
-2. La classe métier `ClasseMetier\Forum` applique les règles fonctionnelles et lit ou modifie les données.
-3. Les points d'accès AJAX valident les requêtes et appellent la classe métier.
-4. Le JavaScript construit les cartes de discussion et relie l'interface aux points d'accès.
+1. Les pages PHP chargent l'application et préparent les données.
+2. `ClasseMetier\Forum` applique les règles et interagit avec la base de données.
+3. Les scripts AJAX contrôlent les requêtes et délèguent les opérations au métier.
+4. Les scripts JavaScript construisent les cartes, gèrent les événements, les messages et les filtres.
 
-Les principaux fichiers sont :
+## Fichiers concernés
 
-| Fichier | Responsabilité |
+| Fichier | Rôle |
 |---|---|
 | `src/ClasseMetier/Forum.php` | Lecture et opérations métier du forum |
-| `public/membre/forum/index.php` | Préparation de la page membre |
-| `public/membre/forum/index.html` | Structure et libellés de l'interface |
-| `public/membre/forum/index.js` | Affichage, filtres et interactions AJAX |
-| `public/membre/forum/index.css` | Mise en forme responsive |
-| `public/membre/forum/ajax/` | Publication, réponse et clôture |
-| `public/administration/forum/index.php` | Page de modération avec contrôle de droit |
-| `public/administration/forum/ajax/` | Archivage, restauration et suppression |
-| `sql/forum/create.sql` | Tables, relations, index et droits SQL du forum |
+| `public/membre/forum/index.php` | Prépare les données et le jeton de la page membre |
+| `public/membre/forum/index.html` | Structure HTML et libellés de la page membre |
+| `public/membre/forum/index.js` | Affichage, publication, réponses, clôture, filtres et messages |
+| `public/membre/forum/index.css` | Mise en forme responsive et styles des cartes |
+| `public/membre/forum/ajax/poserQuestion.php` | Point d'entrée AJAX de publication |
+| `public/membre/forum/ajax/repondre.php` | Point d'entrée AJAX de réponse |
+| `public/membre/forum/ajax/marquerSatisfaite.php` | Point d'entrée AJAX de clôture |
+| `public/administration/forum/index.php` | Contrôle d'accès et préparation de la page d'administration |
+| `public/administration/forum/index.html` | Structure HTML et libellés d'administration |
+| `public/administration/forum/index.js` | Recherche, filtres, modération et messages |
+| `public/administration/forum/ajax/archiver.php` | Point d'entrée AJAX d'archivage/restauration |
+| `public/administration/forum/ajax/supprimer.php` | Point d'entrée AJAX de suppression |
+| `sql/forum/create.sql` | Tables, relations, index et droits SQL |
 
-## Classes métier utilisées
+## Classes métier
 
 ### `ClasseMetier\Forum`
 
-Cette classe centralise les règles du forum. Elle utilise `ClasseTechnique\Database` pour les requêtes préparées, `ClasseTechnique\UserException` pour les erreurs fonctionnelles et `PDO` pour parcourir les résultats.
+Cette classe utilise `ClasseTechnique\Database` pour les requêtes préparées, `ClasseTechnique\UserException` pour les erreurs métier et `PDO` pour parcourir les résultats.
 
-| Méthode | Utilité et règles |
+| Méthode | Responsabilité |
 |---|---|
-| `getLesDiscussions(bool $inclureArchivees = false, bool $inclureSatisfaites = false): array` | Retourne les discussions triées par date décroissante, avec leurs réponses regroupées, les noms et photos d'auteurs, les dates formatées et les états d'archivage/satisfaction. Le premier paramètre inclut toutes les discussions archivées (usage administration) ; le second inclut seulement les discussions archivées comme satisfaites (usage membre), en plus des ouvertes. |
-| `poserQuestion(int $idMembre, string $titre, string $contenu): void` | Vérifie l'existence du membre, nettoie les espaces extérieurs, valide le titre (5–150 caractères) et le contenu (5–5 000), puis insère la question. |
-| `repondre(int $idMembre, int $idQuestion, string $contenu): void` | Vérifie le membre et la longueur de la réponse (2–5 000), puis l'ajoute uniquement si la discussion existe et est ouverte. |
-| `marquerSatisfaite(int $idMembre, int $idQuestion): void` | Clôture et archive la discussion de son auteur uniquement si elle est ouverte et possède au moins une réponse. Renseigne l'état « satisfaite ». |
-| `definirArchivage(int $idQuestion, int $idAdministrateur, bool $archive): void` | Archive une discussion en enregistrant l'administrateur, ou la restaure. Une modération remet l'état « satisfaite » à faux. |
-| `supprimerDiscussion(int $idQuestion): void` | Supprime la discussion. La clé étrangère supprime aussi ses réponses. |
-| `verifierMembre(int $idMembre): void` *(privée)* | Vérifie que le membre existe encore. Si ce n'est pas le cas, ferme sa session et lève une erreur `401`. |
+| `getLesDiscussions(bool $inclureArchivees = false, bool $inclureSatisfaites = false): array` | Retourne les discussions triées par date décroissante avec leurs réponses regroupées, les noms/photos d'auteurs, les dates et les états. `inclureArchivees=true` donne toutes les discussions (administration). Sinon, `inclureSatisfaites=true` inclut les discussions ouvertes et celles archivées comme satisfaites. Avec les deux paramètres à `false`, seules les discussions ouvertes sont retournées. |
+| `poserQuestion(int $idMembre, string $titre, string $contenu): void` | Vérifie le membre, retire les espaces extérieurs, valide le titre (5–150 caractères) et le message (5–5 000), puis insère la question. |
+| `repondre(int $idMembre, int $idQuestion, string $contenu): void` | Vérifie le membre et la longueur de la réponse (2–5 000), puis ajoute la réponse seulement si la discussion existe et n'est pas archivée. |
+| `marquerSatisfaite(int $idMembre, int $idQuestion): void` | Archive comme satisfaite la discussion de son auteur, uniquement si elle est ouverte et possède au moins une réponse. |
+| `definirArchivage(int $idQuestion, int $idAdministrateur, bool $archive): void` | Archive ou restaure une discussion. L'archivage de modération enregistre l'administrateur et remet `satisfaite` à faux. |
+| `supprimerDiscussion(int $idQuestion): void` | Supprime la discussion ; les réponses sont supprimées par la contrainte de clé étrangère en cascade. |
+| `verifierMembre(int $idMembre): void` *(privée)* | Vérifie que le compte existe encore ; sinon, ferme la session et lève une `UserException` HTTP 401. |
 
-`definirArchivage` documente que le contrôle du droit d'administration est réalisé par le point d'accès appelant, pas dans la méthode métier elle-même. Il faut donc conserver le contrôle `Administrateur::peutAdministrer(..., 'forum')` au niveau de la page et des actions d'administration.
+Le contrôle de droit pour `definirArchivage()` et `supprimerDiscussion()` se fait dans les points d'entrée d'administration. Il est donc essentiel de maintenir cette vérification dans chaque page/action appelante.
 
-### Autres classes métier impliquées
+### Autres classes
 
-- `ClasseMetier\Administrateur::peutAdministrer(int $id, string $repertoire): bool` contrôle le droit spécifique au répertoire `forum`. La page membre utilise ce droit pour afficher le lien et charger les discussions archivées ; la page d'administration et chacun de ses points d'accès le vérifient également.
-- `ClasseMetier\Membre::getById(int $id): ?array` vérifie la persistance du compte utilisé par `Forum::verifierMembre`.
-- `ClasseMetier\Membre::deconnexion(): void` ferme la session si le compte membre n'existe plus.
+- `ClasseMetier\Administrateur::peutAdministrer($id, 'forum')` vérifie le droit de modérer le forum. La page membre utilise ce droit pour afficher les actions et charger les archives ; la page d'administration et les deux actions d'administration le vérifient également.
+- `ClasseMetier\Membre::getById(int $id): ?array` vérifie l'existence du membre.
+- `ClasseMetier\Membre::deconnexion(): void` ferme sa session en cas de compte supprimé.
+- `ClasseTechnique\Page` prépare et rend les pages avec `setTitre()`, `setDonnee()`, `avecJeton()` et `afficher()`.
+- `ClasseTechnique\Requete::exigerPost()` impose une requête AJAX POST avec jeton CSRF valide ; `postString()` et `postInt()` extraient les champs typés.
+- `ClasseTechnique\ReponseJson::envoyerMessage()` fournit les confirmations JSON des points d'entrée.
+- `ClasseTechnique\Erreur::installerGestionnaire()` (installée par `bootstrap/bootstrap.php`) transforme les exceptions non interceptées en réponses adaptées.
 
-## Points d'accès et méthodes techniques
+## Parcours AJAX
 
-Les opérations AJAX utilisent `Requete::exigerPost()` : la requête doit être AJAX, utiliser POST et présenter un jeton CSRF valide. Les valeurs sont lues par `Requete::postString()` ou `Requete::postInt()`. Les réponses de succès utilisent `ReponseJson::envoyerMessage()`.
+| Action d'interface | Requête | Méthode métier |
+|---|---|---|
+| Publier une question | `POST /membre/forum/ajax/poserQuestion.php` | `Forum::poserQuestion()` |
+| Répondre | `POST /membre/forum/ajax/repondre.php` | `Forum::repondre()` |
+| Marquer la réponse satisfaisante | `POST /membre/forum/ajax/marquerSatisfaite.php` | `Forum::marquerSatisfaite()` |
+| Archiver ou restaurer | `POST /administration/forum/ajax/archiver.php` | `Forum::definirArchivage()` |
+| Supprimer | `POST /administration/forum/ajax/supprimer.php` | `Forum::supprimerDiscussion()` |
 
-| Point d'accès | Appel métier |
-|---|---|
-| `POST /membre/forum/ajax/poserQuestion.php` | `Forum::poserQuestion()` |
-| `POST /membre/forum/ajax/repondre.php` | `Forum::repondre()` |
-| `POST /membre/forum/ajax/marquerSatisfaite.php` | `Forum::marquerSatisfaite()` |
-| `POST /administration/forum/ajax/archiver.php` | `Forum::definirArchivage()` |
-| `POST /administration/forum/ajax/supprimer.php` | `Forum::supprimerDiscussion()` |
+Les actions d'administration vérifient `Administrateur::peutAdministrer($id, 'forum')` avant de traiter la requête. Le point d'entrée d'archivage n'accepte que `"1"` (archiver) ou `"0"` (restaurer). Les actions réussies renvoient un JSON contenant un message ; les exceptions sont traitées par le gestionnaire global.
 
-Les points d'accès d'administration vérifient `peutAdministrer($idAdministrateur, 'forum')` avant de traiter la requête. Le point d'accès d'archivage n'accepte que les valeurs `"0"` (restaurer) et `"1"` (archiver).
+`public/composant/fonction/ajax.js` fournit `appelAjax()`. Il envoie le jeton CSRF automatiquement, traite les erreurs HTTP/JSON et affiche les erreurs via `messageBox()`. Les scripts du forum ne doivent pas afficher une seconde erreur pour le même échec.
 
-`ClasseTechnique\Page` prépare les pages avec `setTitre()`, `setDonnee()`, `addStyle()` et `avecJeton()`, puis les rend avec `afficher()`. Dans ce flux, les données fournies au JavaScript comprennent la liste des discussions, l'identifiant du membre, son statut d'administrateur et le chemin des photos. `ClasseTechnique\ReponseJson` uniformise les réponses JSON et termine le traitement après leur envoi.
+## JavaScript et interface
 
-## JavaScript de l'interface
+Les scripts `index.js` de l'espace membre et de l'administration suivent la structure :
 
-Le script `public/membre/forum/index.js` utilise `getData()` pour lire les données de page, `appelAjax()` pour envoyer les formulaires/actions et `confirmer()` avant de marquer une réponse satisfaisante ou de supprimer une discussion. Le script d'administration utilise aussi `getData()` et `appelAjax()` ; il filtre par état, recherche dans le nom du membre, le titre et le contenu de la question, et utilise `window.confirm()` avant une suppression.
+1. imports ;
+2. variables globales et éléments DOM ;
+3. procédures événementielles ;
+4. fonctions de traitement ;
+5. initialisation de la page.
 
-Ses fonctions locales principales :
+Fonctions locales du script membre :
 
-- `element()` crée un élément HTML et lui associe une classe et un texte ;
-- `bouton()` crée un bouton d'action associé à une discussion ;
-- `afficherDiscussion()` construit une carte avec question, auteur, réponses et actions autorisées ;
-- `afficherLesDiscussions()` applique le filtre et actualise la liste.
+- `traiterPublicationQuestion()` et `traiterPublicationReponse()` envoient les formulaires au serveur ;
+- `traiterActionDiscussion()` route les actions de clôture et de modération ;
+- `element()` crée les éléments en renseignant leur texte avec `textContent` ;
+- `bouton()` crée les boutons d'action et associe l'identifiant de la question ;
+- `afficherDiscussion()` construit une carte avec auteur, texte, réponses et actions autorisées ;
+- `afficherLesDiscussions()` applique le filtre de la liste ;
+- `initialiserForum()` masque les actions indisponibles et branche les événements.
 
-Après une opération réussie, l'interface recharge la page afin d'afficher l'état actualisé. Le texte injecté est placé avec `textContent` plutôt qu'interprété comme du HTML.
+Dans l'administration, `traiterActionDiscussion()` gère archivage/restauration et suppression, `afficherDiscussion()` construit les cartes, et `afficherLesDiscussions()` combine le filtre d'état avec la recherche dans le nom, le titre et le contenu de la question.
+
+Les deux scripts utilisent `getData()` de `/composant/fonction/page.js` pour lire les données JSON injectées par le serveur et `appelAjax()` pour communiquer avec les points d'entrée. `confirmer()` demande confirmation avant la clôture ou la suppression. Les opérations réussies affichent `messageBox()` avec le texte renvoyé par le serveur ; l'archivage est de type `warning`, la restauration de type `info`, et les publications, clôtures et suppressions de type `success`. Un `MutationObserver` attend la fermeture du message avant de recharger la page.
+
+Les questions longues sont tronquées à 180 caractères. Le bouton **« ▸ Afficher plus »** remplace l'aperçu par le message complet puis devient **« ▾ Afficher moins »**. Cette logique est présente dans les deux vues. Le CSS de cette commande est défini dans `public/membre/forum/index.css`, partagé par la page d'administration.
+
+Les captures peuvent être déposées dans `docs/captures/`. Pour les afficher, décommentez la ligne Markdown correspondant au fichier ajouté.
+
+<!-- Capture à ajouter : docs/captures/forum-membre.png -->
+<!-- ![Interface membre du forum](captures/forum-membre.png) -->
+
+<!-- Capture à ajouter : docs/captures/forum-administration.png -->
+<!-- ![Interface d'administration du forum](captures/forum-administration.png) -->
 
 ## Modèle de données
 
-Le script `sql/forum/create.sql` définit deux tables :
+`sql/forum/create.sql` crée deux tables InnoDB :
 
-- `forum_question` contient l'auteur, le titre, le contenu, la date, les indicateurs `archive` et `satisfaite`, ainsi que les informations d'archivage ;
-- `forum_reponse` contient la question associée, l'auteur, le contenu et la date.
+- `forum_question` : auteur, titre, contenu, date, indicateurs `archive` et `satisfaite`, et métadonnées d'archivage ;
+- `forum_reponse` : identifiants de question et d'auteur, contenu et date.
 
-Les deux tables référencent `membre`. Les réponses référencent la question avec suppression en cascade. Les indicateurs d'état sont limités à `0` ou `1`; un index accélère la lecture des questions par état et date et un autre celle des réponses par question et date.
+Les deux tables référencent `membre`. Les réponses sont supprimées en cascade avec leur question. Les états sont limités à `0` ou `1`. Les index portent sur l'état/date des questions et sur l'identifiant/date des réponses.
 
-## Petite mise en pratique
+## Exemple : publier une question
 
-Pour publier une question, l'interface envoie les champs `titre` et `contenu` en POST au point d'accès de création. Le contrôleur valide la requête et délègue au métier :
+Le point d'entrée extrait les paramètres, utilise l'identifiant de session comme auteur, délègue la validation et l'insertion au métier, puis retourne le message JSON :
 
 ```php
 Requete::exigerPost();
@@ -99,10 +127,16 @@ Forum::poserQuestion(
 ReponseJson::envoyerMessage("Votre question a été publiée.");
 ```
 
-Pour vérifier le parcours complet en environnement de développement : se connecter comme membre, publier une question valide, répondre depuis un autre compte, puis clôturer avec le compte auteur. Vérifier ensuite qu'un compte sans droit de modération ne peut pas accéder à `/administration/forum`, et qu'un administrateur autorisé peut archiver puis restaurer la discussion.
+La validation métier reste nécessaire même si le formulaire HTML indique `required`, `minlength` et `maxlength`, car les contrôles du navigateur peuvent être contournés.
 
-## Interface de l'application
+## Vérification manuelle
 
-La page membre s'organise en quatre zones : en-tête du forum, formulaire de publication, filtre des discussions et liste de cartes. Les réponses apparaissent sous leur question. Le formulaire de réponse et l'action de clôture ne sont proposés que pour les discussions ouvertes ; la clôture est proposée à l'auteur et devient activable après la première réponse.
+Dans un environnement de développement avec la base initialisée :
 
-L'interface d'administration réutilise la présentation des discussions et ajoute les filtres par état, la recherche par nom de membre/titre/contenu de question et les actions d'archivage/restauration et de suppression. Les styles se replient pour les petits écrans et les éléments interactifs disposent d'un état de focus visible.
+1. Connectez-vous comme membre A et publiez une question valide.
+2. Connectez-vous comme membre B et publiez une réponse.
+3. Vérifiez que les deux membres voient la discussion et sa réponse dans **« Toutes les questions »**.
+4. Avec le membre A, clôturez la question et confirmez qu'elle est encore visible comme satisfaite, mais n'accepte plus de réponse.
+5. Vérifiez qu'un membre sans droit `forum` ne voit pas le lien d'administration et ne peut pas ouvrir la page admin.
+6. Avec un administrateur autorisé, recherchez la discussion, archivez-la, restaurez-la, puis supprimez une discussion de test et vérifiez que ses réponses disparaissent aussi.
+7. Testez les messages longs, les filtres, la recherche, la confirmation des actions et le rendu sur un petit écran.

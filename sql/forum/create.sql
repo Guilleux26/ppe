@@ -24,7 +24,6 @@ create table if not exists forum_question
     constraint ck_forum_question_satisfaite check (satisfaite in (0, 1)),
     index ix_forum_question_archive_date (archive, dateCreation)
 )
-    engine = InnoDB
     default character set = utf8mb4
     collate = utf8mb4_unicode_ci;
 

@@ -13,7 +13,7 @@ final class Forum
      * Vérifie que le membre existe encore avant une action sur le forum.
      * Si son compte n'existe plus, sa session est fermée et une erreur est levée.
      */
-    private static function verifierMembre(int $idMembre): void
+    public static function verifierMembre(int $idMembre): void
     {
         if (Membre::getById($idMembre) !== null) {
             return;
@@ -119,10 +119,14 @@ final class Forum
             throw new UserException("La question doit contenir entre 5 et 5 000 caractères.");
         }
 
-        $statement = Database::getInstance()->prepare(
-            'insert into forum_question (idMembre, titre, contenu) values (:idMembre, :titre, :contenu)'
-        );
-        $statement->execute(['idMembre' => $idMembre, 'titre' => $titre, 'contenu' => $contenu]);
+        $question = new ForumQuestion;
+        if (!$question->add([
+            'idMembre' => $idMembre,
+            'titre' => $titre,
+            'contenu' => $contenu
+        ])) {
+            throw new UserException(implode(' ', $question->getErrors()));
+        }
     }
 
     /**
@@ -142,19 +146,13 @@ final class Forum
             throw new UserException("La réponse doit contenir entre 2 et 5 000 caractères.");
         }
 
-        $statement = Database::getInstance()->prepare(<<<SQL
-            insert into forum_reponse (idQuestion, idMembre, contenu)
-            select id, :idMembre, :contenu
-            from forum_question
-            where id = :idQuestion and archive = 0
-        SQL);
-        $statement->execute([
+        $reponse = new ForumReponse();
+        if (!$reponse->add([
             'idMembre' => $idMembre,
-            'contenu' => $contenu,
-            'idQuestion' => $idQuestion
-        ]);
-        if ($statement->rowCount() !== 1) {
-            throw new UserException("Cette discussion n'existe pas ou est archivée.");
+            'idQuestion' => $idQuestion,
+            'contenu' => $contenu
+        ])) {
+            throw new UserException(implode(' ', $reponse->getErrors()));
         }
     }
 

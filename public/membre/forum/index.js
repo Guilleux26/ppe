@@ -35,7 +35,10 @@ async function traiterPublicationQuestion(event) {
     const form = new FormData(formulaireQuestion);
     const reponse = await appelAjax({
         url: "/membre/forum/ajax/poserQuestion.php",
-        data: {titre: form.get("titre"), contenu: form.get("contenu")}
+        data: {
+            action: "ajouter",
+            columns: {titre: form.get("titre"), contenu: form.get("contenu")}
+        }
     });
     if (reponse) afficherMessagePuisRecharger(reponse.message, "success");
 }
@@ -48,7 +51,10 @@ async function traiterPublicationReponse(event) {
     const contenu = new FormData(form).get("contenu");
     const reponse = await appelAjax({
         url: "/membre/forum/ajax/repondre.php",
-        data: {idQuestion: form.dataset.questionId, contenu}
+        data: {
+            action: "ajouter",
+            columns: {idQuestion: form.dataset.questionId, contenu}
+        }
     });
     if (reponse) afficherMessagePuisRecharger(reponse.message, "success");
 }
@@ -158,7 +164,7 @@ function afficherDiscussion(discussion) {
     content.append(meta, element("h3", "member-forum__title", discussion.titre));
 
     // Affiche un aperçu de 180 caractères et permet de développer le texte complet.
-    const longueurApercu = 180;
+    const longueurApercu = 100;
     const contenuQuestion = Array.from(discussion.question);
     const apercu = contenuQuestion.slice(0, longueurApercu).join("").trimEnd();
     const description = element("p", "member-forum__content",
@@ -235,7 +241,21 @@ function afficherDiscussion(discussion) {
         if (!discussion.archive) {
             const form = element("form", "member-forum__reply-form");
             form.dataset.questionId = String(discussion.id);
+            const inputId = `replyContent-${discussion.id}`;
+            const label = element("label");
+            label.htmlFor = inputId;
+            const required = element("span", "member-forum__required", "*");
+            required.setAttribute("aria-hidden", "true");
+            const requiredText = element("span", "visually-hidden", "obligatoire");
+            label.append(
+                document.createTextNode("Votre réponse "),
+                required,
+                document.createTextNode(" "),
+                requiredText,
+                document.createTextNode(" (2 caractères minimum)")
+            );
             const input = element("textarea");
+            input.id = inputId;
             input.name = "contenu";
             input.rows = 2;
             input.minLength = 2;
@@ -244,7 +264,7 @@ function afficherDiscussion(discussion) {
             input.required = true;
             const submit = element("button", "member-forum__button", "Répondre");
             submit.type = "submit";
-            form.append(input, submit);
+            form.append(label, input, submit);
             replies.append(form);
         }
         card.append(replies);

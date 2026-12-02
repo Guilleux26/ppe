@@ -14,14 +14,16 @@
     <section class="member-forum__compose" aria-labelledby="composeTitle">
         <h2 id="composeTitle">Poser une nouvelle question</h2>
         <form id="questionForm">
-            <label for="questionTitle">Votre question</label>
+            <label for="questionTitle">Votre question <span class="member-forum__required" aria-hidden="true">*</span>
+                <span class="visually-hidden">obligatoire</span> (5 caractères minimum)</label>
             <input id="questionTitle" name="titre" type="text" minlength="5" maxlength="150"
                    placeholder="Ex. : Qui souhaite courir dimanche matin ?" required>
-            <label for="questionBody">Quelques précisions</label>
-            <textarea id="questionBody" name="contenu" minlength="5" maxlength="5000" rows="3"
+            <label for="questionBody">Quelques précisions <span class="member-forum__required" aria-hidden="true">*</span>
+                <span class="visually-hidden">obligatoire</span> (5 caractères minimum)</label>
+            <textarea id="questionBody" name="contenu" minlength="5" maxlength="100" rows="3"
                       placeholder="Décrivez votre question pour aider les membres à vous répondre…" required></textarea>
             <div class="member-forum__form-footer">
-                <span>Un titre et un message clairs faciliteront les réponses.</span>
+                <span><span class="member-forum__required" aria-hidden="true">*</span> Champ obligatoire</span>
                 <button class="member-forum__button" type="submit">➤ Publier la question</button>
             </div>
         </form>

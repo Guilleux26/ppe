@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use ClasseMetier\Forum;
+use ClasseMetier\ForumReponse;
 use ClasseTechnique\ReponseJson;
 use ClasseTechnique\Requete;
 
@@ -9,9 +10,21 @@ use ClasseTechnique\Requete;
 require $_SERVER['DOCUMENT_ROOT'] . "/../bootstrap/bootstrap.php";
 
 Requete::exigerPost();
-Forum::repondre(
-    (int) $_SESSION['membre']['id'],
-    Requete::postInt('idQuestion'),
-    Requete::postString('contenu')
-);
-ReponseJson::envoyerMessage("Votre réponse a été publiée.");
+
+if (Requete::postString('action') !== 'ajouter') {
+    ReponseJson::envoyerErreur("L'action demandée n'est pas reconnue.");
+}
+
+$columns = Requete::postArray('columns');
+$idMembre = (int) $_SESSION['membre']['id'];
+Forum::verifierMembre($idMembre);
+$columns['idMembre'] = $idMembre;
+
+$reponse = new ForumReponse();
+$resultat = $reponse->add($columns);
+
+if ($resultat === true) {
+    ReponseJson::envoyerMessage("Votre réponse a été publiée.");
+}
+
+ReponseJson::envoyerLesErreurs($reponse->getErrors());

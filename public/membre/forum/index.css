@@ -89,6 +89,18 @@
     font-weight: 700;
 }
 
+.member-forum__required {
+    color: #c62828;
+    font-size: .8em;
+    font-weight: 800;
+}
+
+.member-forum__reply-form label {
+    color: #315877;
+    font-size: .82rem;
+    font-weight: 700;
+}
+
 .member-forum__compose input,
 .member-forum__compose textarea,
 .member-forum__filter select,
